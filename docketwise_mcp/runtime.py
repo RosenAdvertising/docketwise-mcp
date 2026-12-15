@@ -49,32 +49,41 @@ def safe_error(exc: Exception) -> ToolError:
     if isinstance(exc, DocketWiseAPIError):
         status = exc.status_code
         if status == 401:
-            message = "Authentication failed. Check credentials with docketwise-mcp-setup."
+            message = "AUTH_FAILED: Authentication failed. Check the DocketWise access token."
         elif status == 403:
-            message = "Access denied. Check account permissions and API scopes for this operation."
+            message = "PERMISSION_DENIED: Access denied. Check account permissions and API scopes."
         elif status == 404:
-            message = "Resource not found. Check the record ID and account access."
+            message = "NOT_FOUND: Resource not found. Check the record ID and account access."
+        elif status in (405, 501):
+            message = "UNSUPPORTED: Operation unavailable. Check the supported API methods."
         elif status == 429:
-            message = "Rate limit reached. Wait before retrying; check any write result first."
+            message = "RATE_LIMITED: Rate limit reached. Wait and check any write before retrying."
         elif isinstance(status, int) and 500 <= status <= 599:
-            message = "Service unavailable. Check whether any write completed before retrying."
+            message = (
+                "UPSTREAM_ERROR: Service unavailable. "
+                "Check whether any write completed before retrying."
+            )
         else:
-            message = "Request rejected or response invalid. Check inputs and API configuration."
+            message = "VALIDATION_ERROR: Request rejected. Check inputs and API configuration."
         return ToolError(message)
+    if isinstance(exc, httpx.TimeoutException):
+        return ToolError(
+            "TIMEOUT: Request timed out. Check whether any write completed before retrying."
+        )
     if isinstance(exc, httpx.RequestError):
         return ToolError(
-            "Connection failed; the operation outcome may be unknown. "
+            "UPSTREAM_ERROR: Connection failed. "
             "Check connectivity and whether any write completed before retrying."
         )
     if type(exc) is ToolError:
         return exc
     if isinstance(exc, ValueError):
         return ToolError(
-            "Invalid tool input or response. Check the tool schema and supplied values."
+            "VALIDATION_ERROR: Invalid tool input or response. Check the supplied values."
         )
     return ToolError(
-        "The operation could not be completed. Check configuration and service availability; "
-        "check whether any write completed before retrying."
+        "UPSTREAM_ERROR: The operation could not be completed. "
+        "Check service availability and whether any write completed before retrying."
     )
 
 

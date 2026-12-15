@@ -15,6 +15,7 @@ from docketwise_mcp.config import Settings
 
 MAX_REQUESTS_PER_WINDOW = 120
 RATE_LIMIT_WINDOW_SECONDS = 60.0
+FIRST_PAGE = 1
 VENDOR_PAGE_SIZE = 200
 MAX_TOOL_LIMIT = 1_000
 
@@ -118,14 +119,14 @@ class DocketWiseClient:
         self,
         path: str,
         *,
-        page: int = 1,
+        page: int = FIRST_PAGE,
         limit: int = VENDOR_PAGE_SIZE,
         params: Mapping[str, Any] | None = None,
     ) -> JsonObject:
         """Collect documented 200-record pages up to a bounded total limit."""
 
-        if page < 1:
-            raise ValueError("page must be at least 1")
+        if page < FIRST_PAGE:
+            raise ValueError(f"page must be at least {FIRST_PAGE}")
         if not 1 <= limit <= MAX_TOOL_LIMIT:
             raise ValueError(f"limit must be between 1 and {MAX_TOOL_LIMIT}")
 
