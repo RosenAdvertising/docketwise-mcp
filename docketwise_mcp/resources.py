@@ -89,6 +89,7 @@ def register_resources(app: MCPServer) -> None:
   exact note, wait for explicit approval, then use create_note once.
 
 For a duplicate prospect check, start with list_contacts and compare matches locally.
+Report how many contacts you checked and never report no match on partial coverage.
 Verify the likely match with get_contact. Refer clearance decisions to the firm.
 The experimental_create_contact response schema is unpublished. Review its preview and
 verify the saved fields in DocketWise after a confirmed write.

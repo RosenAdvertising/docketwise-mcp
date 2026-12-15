@@ -91,6 +91,9 @@ class SafeMCPServer(MCPServer):
     """Translate failures before the SDK logs or returns their private details."""
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        # Check raw input before the SDK can coerce strings or numbers into approval.
+        if "confirm" in arguments and not isinstance(arguments["confirm"], bool):
+            raise ToolError("VALIDATION_ERROR: confirm must be a boolean. Omit it for a preview.")
         validate_path_arguments(name, arguments)
         try:
             return await super().call_tool(name, arguments, context)

@@ -348,16 +348,17 @@ def create_server(client: DocketWiseClient | LazyClient | None = None) -> MCPSer
     ) -> dict[str, Any]:
         """Preview a matter or client note. Only confirm=true saves it."""
 
+        if matter_id is None and client_id is None:
+            raise ToolError(
+                "VALIDATION_ERROR: A matter_id or client_id is required to create a note."
+            )
         if confirm is not True:
             targets = _optional_fields(matter_id=matter_id, client_id=client_id)
             return _preview(
                 "create_note",
-                ", ".join(f"{key}={value}" for key, value in targets.items())
-                or "Choose a matter_id or client_id",
+                ", ".join(f"{key}={value}" for key, value in targets.items()),
                 "Save the supplied title and content as a new note.",
             )
-        if matter_id is None and client_id is None:
-            raise ToolError("A matter_id or client_id is required to create a note.")
         note = _optional_fields(
             matter_id=matter_id,
             client_id=client_id,
