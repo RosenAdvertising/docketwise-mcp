@@ -144,7 +144,7 @@ Prepare a billing follow-up list for immigration matters, including flat-fee wor
 
 ## Steps
 1. Call `list_invoices(page={FIRST_PAGE}, limit={max_invoices})`. There is no status filter.
-   Select positive outstanding balances locally. Flag missing balances as unknown.
+   Keep positive outstanding balances locally. Flag missing balances as unknown.
 2. For each positive balance, call
    `list_invoice_charges(invoice_id=<ID from step 1>, page={FIRST_PAGE}, limit={VENDOR_PAGE_SIZE})`.
    Separate services, expenses and filing fees only where the charge descriptions support it.

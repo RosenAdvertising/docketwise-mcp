@@ -18,6 +18,11 @@ def make_client(**kwargs: Any) -> DocketWiseClient:
     return DocketWiseClient(Settings(access_token="offline-test-token"), **kwargs)
 
 
+def test_negative_retry_count_is_rejected_at_construction() -> None:
+    with pytest.raises(ValueError, match="max_retries"):
+        make_client(max_retries=-1)
+
+
 @pytest.mark.anyio
 async def test_happy_path_sends_bearer_auth() -> None:
     def respond(request: httpx.Request) -> httpx.Response:

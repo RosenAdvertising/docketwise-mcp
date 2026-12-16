@@ -82,6 +82,8 @@ class DocketWiseClient:
         limiter: AsyncSlidingWindowLimiter | None = None,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
+        if max_retries < 0:
+            raise ValueError("max_retries must be non-negative")
         self._settings = settings
         self._max_retries = max_retries
         self._backoff_seconds = backoff_seconds
@@ -177,7 +179,6 @@ class DocketWiseClient:
 
     async def _request_json(self, method: str, path: str, **kwargs: Any) -> Any:
         normalized_path = path.lstrip("/")
-        response: httpx.Response | None = None
 
         for attempt in range(self._max_retries + 1):
             await self._limiter.acquire()
@@ -188,7 +189,6 @@ class DocketWiseClient:
                 break
             await self._sleep(self._retry_delay(response, attempt))
 
-        assert response is not None  # The bounded loop always runs at least once.
         if response.is_error:
             raise DocketWiseAPIError(
                 response.status_code,
