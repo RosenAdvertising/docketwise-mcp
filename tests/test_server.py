@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -12,7 +13,7 @@ from mcp.types import LATEST_PROTOCOL_VERSION
 
 from docketwise_mcp.client import DocketWiseClient
 from docketwise_mcp.config import Settings
-from docketwise_mcp.server import create_server
+from docketwise_mcp.server import READ, create_server
 
 API_BASE = "https://app.docketwise.com/api/v1/"
 EXPECTED_TOOLS = {
@@ -210,22 +211,84 @@ async def test_create_note_posts_flat_documented_body() -> None:
 
 
 @pytest.mark.anyio
-async def test_write_tool_rejects_missing_confirmation_without_http() -> None:
+@pytest.mark.parametrize("confirmation", [{}, {"confirm": False}])
+@pytest.mark.parametrize(
+    ("tool_name", "arguments", "target"),
+    [
+        (
+            "experimental_create_contact",
+            {"contact_type": "Person", "last_name": "Private"},
+            "DocketWise contacts (Person)",
+        ),
+        ("create_note", {"client_id": 3, "title": "Call", "content": "Private"}, "client_id=3"),
+    ],
+)
+async def test_write_preview_is_local_and_structured(
+    monkeypatch, confirmation, tool_name, arguments, target
+) -> None:
+    monkeypatch.delenv("DOCKETWISE_ACCESS_TOKEN", raising=False)
     with respx.mock(assert_all_mocked=True) as router:
+        async with Client(create_server()) as mcp_client:
+            result = await mcp_client.call_tool(tool_name, arguments | confirmation)
+        assert not router.calls.called
+
+    assert not result.is_error
+    preview = result.structured_content
+    assert preview["status"] == "confirmation_required"
+    assert preview["action"] == tool_name
+    assert preview["target"] == target
+    assert preview["effect"]
+    assert preview["reversible"] is False
+    assert preview["retry_with"] == {"confirm": True}
+    assert "Private" not in result.content[0].text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("confirm", ["true", 1, "yes", "on", "false", 0, None, {}])
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("experimental_create_contact", {"contact_type": "Person"}),
+        ("create_note", {"matter_id": 2, "title": "Call", "content": "Private"}),
+    ],
+)
+async def test_non_boolean_confirmation_is_rejected_before_http(
+    tool_name, arguments, confirm
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.route().respond(201, json={"id": 1})
+        async with Client(make_server()) as mcp_client:
+            result = await mcp_client.call_tool(tool_name, arguments | {"confirm": confirm})
+        assert not router.calls.called
+
+    assert result.is_error
+    assert result.content[0].text.startswith("VALIDATION_ERROR:")
+    assert "confirm" in result.content[0].text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("confirmation", [{}, {"confirm": False}, {"confirm": True}])
+async def test_create_note_requires_target_before_preview_or_write(confirmation) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.route().respond(201, json={"id": 1})
         async with Client(make_server()) as mcp_client:
             result = await mcp_client.call_tool(
-                "create_note",
-                {
-                    "client_id": 3,
-                    "title": "Should not write",
-                    "content": "No confirmation was given.",
-                    "confirm": False,
-                },
+                "create_note", {"title": "Call", "content": "Private"} | confirmation
             )
+        assert not router.calls.called
 
-    assert result.is_error is True
-    assert "Confirmation required" in result.content[0].text
-    assert not router.calls.called
+    assert result.is_error
+    assert result.content[0].text.startswith("VALIDATION_ERROR:")
+    assert "matter_id or client_id" in result.content[0].text
+
+
+@pytest.mark.anyio
+async def test_duplicate_prospect_guidance_requires_complete_coverage() -> None:
+    async with Client(create_server()) as mcp_client:
+        guide = await mcp_client.read_resource("docketwise://guide/workflows")
+
+    section = guide.contents[0].text.partition("duplicate prospect check")[2].split("\n\n")[0]
+    assert "never report no match on partial coverage" in section.lower()
 
 
 @pytest.mark.anyio
@@ -241,3 +304,46 @@ async def test_tool_error_redacts_vendor_message_from_result_and_logs(caplog) ->
     assert "Resource not found. Check the record ID and account access." in result.content[0].text
     assert "Contact could not be found." not in result.content[0].text
     assert "Contact could not be found." not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_capabilities_reflect_registration_after_first_read() -> None:
+    server = create_server()
+
+    async def read_registry(client):
+        response = await client.read_resource("docketwise://capabilities")
+        return json.loads(response.contents[0].text)
+
+    async with Client(server, cache=None) as client:
+        before = await read_registry(client)
+
+        @server.tool(annotations=READ)
+        def get_example() -> str:
+            """Return a synthetic record."""
+            return "example"
+
+        after = await read_registry(client)
+
+    assert before["counts"] == {"R": 12, "W": 2, "D": 0, "U": 0, "prompts": 5, "resources": 4}
+    assert after["counts"]["R"] == 13
+    assert after["tools"].keys() - before["tools"].keys() == {"get_example"}
+    assert after["tools"]["get_example"]["class"] == "R"
+
+
+@pytest.mark.anyio
+async def test_guidance_protects_firm_wide_documents(gold_adapter) -> None:
+    async with gold_adapter({"package": "docketwise_mcp"}) as app:
+        for name, sample in app.prompt_samples.items():
+            prompt = await app.client.get_prompt(name, sample)
+            body = prompt.messages[0].content.text
+            assert "get_document_download_url" not in body
+            assert "Never generate or share a public download link" in body
+            if name == "matter_file_brief":
+                assert "list_documents(" in body and "firm-wide" in body
+
+        brief = await app.client.get_prompt("matter_file_brief", {"matter_id": "1001"})
+        assert "list_documents" not in brief.messages[0].content.text
+        terms = await app.client.read_resource("docketwise://reference/immigration-terms")
+        assert "A-number" in terms.contents[0].text
+        assert "RFE" in terms.contents[0].text
+        assert not app.mutations

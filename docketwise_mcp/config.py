@@ -8,8 +8,9 @@ from dataclasses import dataclass, field
 from docketwise_mcp.urls import require_https
 
 DEFAULT_BASE_URL = "https://app.docketwise.com/api/v1/"
-ACCESS_TOKEN_ENV_VAR = "DOCKETWISE_ACCESS_TOKEN"
-BASE_URL_ENV_VAR = "DOCKETWISE_BASE_URL"
+_ENV_PREFIX = "DOCKETWISE_"
+ACCESS_TOKEN_ENV_VAR = f"{_ENV_PREFIX}ACCESS_TOKEN"
+BASE_URL_ENV_VAR = f"{_ENV_PREFIX}BASE_URL"
 
 
 class ConfigError(RuntimeError):

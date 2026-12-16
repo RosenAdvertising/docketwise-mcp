@@ -19,6 +19,7 @@ htmlcov/
 .venv/
 .uv-cache/
 .python/
+.pilot-refs/
 
 # Editors and operating systems
 .DS_Store

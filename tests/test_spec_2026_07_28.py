@@ -138,8 +138,19 @@ async def test_cacheable_results_are_complete_private_and_deterministic() -> Non
     assert first["tools"] == second["tools"]
     assert len(first["tools"]) == 14
     assert all(tool["inputSchema"]["type"] == "object" for tool in first["tools"])
-    assert prompts["prompts"] == []
-    assert resources["resources"] == []
+    assert {prompt["name"] for prompt in prompts["prompts"]} == {
+        "caseload_status_review",
+        "receipt_notice_audit",
+        "matter_file_brief",
+        "unpaid_invoice_review",
+        "add_matter_note",
+    }
+    assert {item["uri"]: item["mimeType"] for item in resources["resources"]} == {
+        "docketwise://capabilities": "application/json",
+        "docketwise://guide/workflows": "text/markdown",
+        "docketwise://reference/safety": "text/markdown",
+        "docketwise://reference/immigration-terms": "text/markdown",
+    }
     assert templates["resourceTemplates"] == []
 
 
