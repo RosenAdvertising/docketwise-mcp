@@ -11,6 +11,7 @@ from typing import Any
 import anyio
 import httpx
 
+from docketwise_mcp import __version__
 from docketwise_mcp.config import Settings
 
 MAX_REQUESTS_PER_WINDOW = 120
@@ -95,7 +96,7 @@ class DocketWiseClient:
             headers={
                 "Authorization": f"Bearer {settings.access_token}",
                 "Accept": "application/json",
-                "User-Agent": "docketwise-mcp/0.1.0",
+                "User-Agent": f"docketwise-mcp/{__version__}",
             },
             timeout=timeout_seconds,
         )

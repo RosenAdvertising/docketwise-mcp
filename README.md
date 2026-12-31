@@ -202,4 +202,5 @@ uv lock --check
 [MIT license](LICENSE)
 
 ---
-Built and maintained by Rosen Advertising
+Built and maintained by [Rosen Advertising](https://rosenadvertising.com/).<br>
+Ask about hosting with [DataLink](https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-footer&utm_campaign=docketwise-mcp).
